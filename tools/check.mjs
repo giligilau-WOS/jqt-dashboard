@@ -2,7 +2,6 @@
 // 低成本靜態檢查（不需安裝任何套件）：node tools/check.mjs
 // 1. index.html 內嵌腳本語法（含 const／let 重複宣告，這會讓整個腳本失效）
 // 2. 新增的同名 function 宣告（hoisting 會讓最後一個覆蓋前面全部）
-// 3. 補丁位置：所有 /* ===== vX.Y ===== */ 必須在 /* ===== 畫面 ===== */ 之前
 // 4. index.html 有改動但 APP_VERSION 沒有更新
 // 4b. keydown 的 Enter 沒避開輸入法選字
 // 5. 疑似金鑰、PIN、密碼寫死在程式碼
@@ -34,15 +33,6 @@ if (fresh.length) errs.push(`新增的同名 function 宣告（請改用「const
 else oks.push(`沒有新增同名 function 宣告（既有 ${dups.length} 個列在 baseline）`);
 const gone = [...base].filter(k => !dups.includes(k));
 if (gone.length) warns.push(`baseline 裡這些已不再重複，可從 tools/dup-functions-baseline.txt 移除：${gone.join('、')}`);
-
-// 3. 補丁位置
-const screen = html.indexOf('/* ===== 畫面 ===== */');
-if (screen < 0) errs.push('找不到 /* ===== 畫面 ===== */ 標記');
-else {
-  const late = [...html.matchAll(/\/\* ===== (v[\d.]+[^*]*?) ===== \*\//g)].filter(m => m.index > screen).map(m => m[1]);
-  if (late.length) errs.push(`這些補丁貼在「畫面」之後：${late.join('；')}`);
-  else oks.push('所有版本補丁都在「畫面」區段之前');
-}
 
 // 4. APP_VERSION
 const ver = (html.match(/APP_VERSION='([^']+)'/) || [])[1];

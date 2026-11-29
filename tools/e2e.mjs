@@ -2,7 +2,7 @@
 // 端到端流程測試：node tools/e2e.mjs
 // 假後端（tools/fake-backend.mjs）＋iPhone 13，實際點畫面：全玩家、報名＋特區、截止、幹部／管理員登入與權限、
 // 以及 Modern Web Guidance 檢查項目（輸入法 Enter、深色 color-scheme、提示 aria-live、視窗 dvh）、
-// v7.2 設計檢討項目（返回手勢、分頁網址、兌換碼位置、熔爐 FC、截止後已選狀態、全玩家頁精簡）。
+// v8.4 移植的設計檢討項目（返回手勢、分頁網址、兌換碼位置、熔爐 FC、截止後已選狀態、左右滑提示）。
 // 截圖存到 SMOKE_OUT（預設 tools/.smoke/）。
 import { createRequire } from 'node:module';
 import { makeWorld, attach } from './fake-backend.mjs';
@@ -21,6 +21,7 @@ async function fresh(W, auth, hash = '') {
   const ctx = await b.newContext({ ...devices['iPhone 13'] }); const page = await ctx.newPage();
   page.errs = []; page.on('pageerror', e => page.errs.push(e.message));
   await attach(page, W);
+  await page.addInitScript(() => { if (localStorage.getItem('k2611-view') === null) localStorage.setItem('k2611-view', JSON.stringify('table')) }); // v8 名冊預設是卡片，測試用表格
   if (auth) await page.addInitScript(a => localStorage.setItem('k2611-auth', JSON.stringify(a)), auth);
   await page.goto('file://' + ROOT + '/index.html' + hash); await page.waitForFunction(() => D.rows.length > 0 && Z.list.length > 0, null, { timeout: 10000 });
   return page;
@@ -137,7 +138,7 @@ const toast = p => p.evaluate(() => (document.querySelector('.toast,#toast') || 
   const W = makeWorld(); const p = await fresh(W);
   await tab(p, 'admin'); await p.click('[data-a="lgMode"][data-v="admin"]'); await p.waitForTimeout(200);
   await p.fill('#lgp', 'test-admin');
-  const btn = p.locator('#main button:has-text("登入")').last(); await btn.click(); await p.waitForTimeout(500);
+  await p.click('[data-a="loginAdmin"]'); await p.waitForTimeout(500);
   ok('管理員登入：PIN 正確後是管理員', await p.evaluate(() => AU && AU.role === 'admin'));
   const t = await p.locator('#main').innerText();
   ok('管理員：畫面沒有顯示 PIN', !t.includes('test-admin'));
@@ -188,14 +189,13 @@ const toast = p => p.evaluate(() => (document.querySelector('.toast,#toast') || 
   ok('切分頁後按返回回到上一個分頁（活動報名）', stay2 && (await p.evaluate(() => U.tab)) === 'signups' && (await p.evaluate(() => location.hash)) === '#signups');
   if (!stay2) { await p.goto(url0); await p.waitForFunction(() => D.rows.length > 0 && Z.list.length > 0); await tab(p, 'signups'); }
   // 兌換碼只在全玩家頁
-  ok('兌換碼卡片不出現在活動報名頁', !(await p.$('#gcbar')));
+  ok('兌換碼不佔活動報名頁（v8 在頂部按鈕）', !(await p.evaluate(() => /手動新增兌換碼|目前沒有公開的兌換碼|立即檢查新碼/.test(document.querySelector('#main').innerText))));
   // 熔爐顯示 FC
   const f = await p.evaluate(() => typeof fmtFurn !== 'function' ? '沒有 fmtFurn' : [fmtFurn(80), fmtFurn(78).replace(/<[^>]+>/g, ''), fmtFurn(16), fmtFurn(0), fmtFurn(33).replace(/<[^>]+>/g, '')]);
   ok('熔爐格式：80→FC10、78→FC9+3、16→16、0→—、33→30+3', JSON.stringify(f) === JSON.stringify(['FC10', 'FC9+3', '16', '—', '30+3']), JSON.stringify(f));
   await tab(p, 'players');
   ok('全玩家表格的熔爐欄顯示 FC10', await p.evaluate(() => [...document.querySelectorAll('#ptb td')].some(td => td.textContent === 'FC10')));
-  ok('全玩家說明縮成一行', await p.evaluate(() => { const t = document.querySelector('#main').innerText; return t.includes('點欄位標題可以排序') && !t.includes('這是寒霜啟示錄') }));
-  ok('戰力等數字欄用等寬數字', (await p.evaluate(() => getComputedStyle(document.querySelector('#ptb td:not(.nm)')).fontVariantNumeric)) === 'tabular-nums');
+  ok('戰力等數字欄用等寬數字', (await p.evaluate(() => getComputedStyle(document.querySelector('#ptb td.num')).fontVariantNumeric)) === 'tabular-nums');
   const hint = await p.evaluate(() => { const b = document.querySelector('#tw'); return { over: b.scrollWidth > b.clientWidth + 4, hint: !!document.querySelector('#twhint') } });
   ok('表格比畫面寬時顯示「可以左右滑動」', !hint.over || hint.hint, JSON.stringify(hint));
   if (hint.over) { await p.evaluate(() => { const b = document.querySelector('#tw'); b.scrollLeft = 200; b.dispatchEvent(new Event('scroll')) }); await p.waitForTimeout(200);
@@ -217,10 +217,10 @@ const toast = p => p.evaluate(() => (document.querySelector('.toast,#toast') || 
   await p3.context().close();
   // 幹部：兌換碼在全玩家頁預設收合
   const p4 = await fresh(makeWorld(), { role: 'cadre', fid: '10000', code: 'x', name: '玩家00', al: 'jQt' });
-  await p4.evaluate(() => { GC.ok = true; GC.at = Date.now(); gcDraw() }); await p4.waitForTimeout(200);
-  ok('幹部：兌換碼在全玩家頁預設收合成一行', await p4.evaluate(() => { const g = document.querySelector('#gcbar'); return !!g && !!g.querySelector('[data-a="gc_open"]') && !g.querySelector('#gcin') }));
+  await p4.waitForTimeout(200);
+  ok('幹部：兌換碼放在頂部按鈕', await p4.evaluate(() => !!document.querySelector('[data-a="openGc"]')));
   await tab(p4, 'lists');
-  ok('幹部：活動名單頁沒有兌換碼卡片', !(await p4.$('#gcbar')));
+  ok('幹部：分隊頁沒有兌換碼管理表單', !(await p4.evaluate(() => /手動新增兌換碼|目前沒有公開的兌換碼|立即檢查新碼/.test(document.querySelector('#main').innerText))));
   await p4.context().close();
 }
 

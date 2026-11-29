@@ -14,7 +14,7 @@ const errs = []; page.on('pageerror', e => errs.push(e.message));
 await page.route(/script\.google/, r => r.request().method() === 'POST' ? r.fulfill({ json: { ok: false, error: 'blocked' } }) : r.fulfill({ json: { status: 'ok', rows: [], regs: {}, zones: [], groups: [], plans: [], codes: [] } }));
 await page.route(u => !/^(file:|data:)/.test(u.href) && !/script\.google/.test(u.href), r => r.abort());
 await page.goto('file://' + ROOT + '/index.html');
-await page.waitForSelector('#nav button');
+await page.waitForFunction(() => !!document.querySelector('#main') && typeof render === 'function');
 
 const res = await page.evaluate(([N, SEED]) => {
   let seed = SEED; const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;

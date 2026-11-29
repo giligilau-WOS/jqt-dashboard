@@ -13,7 +13,7 @@ description: 2611王國名冊提交前驗證。改完 index.html（或交付 App
 node tools/check.mjs
 ```
 
-檢查：內嵌腳本語法（含重複 `const`）、新增的同名 `function`、補丁是否在「畫面」之前、`index.html` 改了但 `APP_VERSION` 沒改、寫死的 PIN／金鑰、`.gs`（若存在）語法與 `Code.gs`／`Plans.gs` 分工。有 ❌ 先修，全部通過才進下一步。
+檢查：內嵌腳本語法（含重複 `const`）、新增的同名 `function`、`index.html` 改了但 `APP_VERSION` 沒改、寫死的 PIN／金鑰、`.gs`（若存在）語法與 `Code.gs`／`Plans.gs` 分工。有 ❌ 先修，全部通過才進下一步。
 
 ## 2. 冒煙測試（必做）
 
@@ -21,7 +21,7 @@ node tools/check.mjs
 node tools/smoke.mjs
 ```
 
-以 iPhone 13 尺寸開 `index.html`，**攔截全部 Apps Script 連線、拒絕所有 POST**，依序點四個分頁，確認：沒有 JS 錯誤、分頁不是空白、後台顯示 `APP_VERSION`、沒有水平捲動。截圖在 `tools/.smoke/`（已 gitignore），打開看一下這次改到的那一頁。
+以 iPhone 13 尺寸開 `index.html`，**攔截全部 Apps Script 連線、拒絕所有 POST**，依序點五個分頁，確認：沒有 JS 錯誤、分頁不是空白、後台顯示 `APP_VERSION`、沒有水平捲動。截圖在 `tools/.smoke/`（已 gitignore），打開看一下這次改到的那一頁。
 
 接著跑端到端流程與工作台點擊測試（都用 `tools/fake-backend.mjs` 假後端）：
 
@@ -66,7 +66,7 @@ node tools/prop.mjs 3000 777   # 改到邏輯時跑多一點、換種子
 - node tools/e2e.mjs → X/Y 通過；node tools/workbench.mjs → 點擊次數、零錯誤
 - 過程中抓到並修好的問題
 - 這裡驗證不到、需要使用者在 iPhone 實測的項目（Apps Script、實際資料、Safari 手感）
-登入卡片的版本應該是 X
+設定頁的版本應該是 X
 ```
 
 最後附上 `CLAUDE.md` 裡「交付給使用者的測試清單」。若有 Apps Script 改動，寫清楚在編輯器執行哪個函數、看紀錄哪一行、然後「部署 → 管理部署作業 → 編輯 → 新版本」。

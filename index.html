@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="2611王國">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <title>2611王國 · 戰情室</title>
 <style>
 /* ===== 01×06 融合設計系統：極地冰原配色 × 圓潤親切版面 ===== */
@@ -124,6 +127,9 @@ body.locked{overflow:hidden}
 .btn.dg{background:var(--dgb);color:var(--dg);border:1.5px solid var(--dg)}
 .btn.dg-on{background:var(--dg);color:#fff;border-color:var(--dg)}
 .btn:disabled{opacity:.45;cursor:not-allowed}
+[data-a="reg"]:disabled.on,[data-a="reg"]:disabled.pri,[data-a="z_reg"]:disabled.on,[data-a="z_reg"]:disabled.pri{opacity:1;cursor:default}
+:root{color-scheme:light}html[data-theme=dark]{color-scheme:dark}
+#twhint{font-size:13px;color:var(--t2);margin:0 0 6px;text-align:right}
 
 .seg{display:inline-flex;flex-shrink:0;align-items:center;gap:3px;padding:4px;border-radius:16px;background:var(--s2);max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
 .seg button{border:0;background:transparent;color:var(--t2);border-radius:12px;padding:0 13px;min-height:38px;font:inherit;font-size:13px;font-weight:800;cursor:pointer;white-space:nowrap;flex-shrink:0;transition:background .15s,color .15s}
@@ -192,7 +198,7 @@ textarea{width:100%;min-height:130px;line-height:1.55}
 #sheet{position:fixed;inset:0;z-index:60;display:none}
 #sheet.on{display:block}
 #sheet .bk{position:absolute;inset:0;background:rgba(8,18,32,.48);backdrop-filter:blur(2px)}
-#sheet .pn{position:absolute;left:0;right:0;bottom:0;max-height:90vh;overflow:auto;-webkit-overflow-scrolling:touch;background:var(--bg);border-radius:26px 26px 0 0;padding:14px 16px calc(env(safe-area-inset-bottom) + 28px);display:flex;flex-direction:column;gap:12px;box-shadow:var(--shadow-lg);animation:shUp .18s ease-out}
+#sheet .pn{position:absolute;left:0;right:0;bottom:0;max-height:90vh;max-height:90dvh;overflow:auto;-webkit-overflow-scrolling:touch;background:var(--bg);border-radius:26px 26px 0 0;padding:14px 16px calc(env(safe-area-inset-bottom) + 28px);display:flex;flex-direction:column;gap:12px;box-shadow:var(--shadow-lg);animation:shUp .18s ease-out}
 #sheet .pn>*{flex:0 0 auto}
 #sheet .handle{width:42px;height:5px;border-radius:99px;background:var(--bd);margin:0 auto 2px;flex:none}
 @keyframes shUp{from{transform:translateY(24px);opacity:.6}to{transform:translateY(0);opacity:1}}
@@ -234,12 +240,12 @@ textarea{width:100%;min-height:130px;line-height:1.55}
 </div>
 <nav id="nav"></nav>
 <div id="sheet"></div>
-<div id="toast"></div>
+<div id="toast" role="status" aria-live="polite"></div>
 <script src="config.js"></script>
 <script src="worldmap.js?v=8.3.1"></script>
 <script>
 'use strict';
-const APP_VERSION='8.3.2';
+const APP_VERSION='8.4.0';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const nz=s=>String(s==null?'':s).normalize('NFKC').toLowerCase().replace(/[\s\p{P}\p{S}]+/gu,'');
@@ -1586,10 +1592,13 @@ function renderSheet(){
   el.innerHTML=`<div class="bk" data-close></div><div class="pn"><div class="handle"></div>${sheetBody(U.sh)}</div>`;
   const pn=el.querySelector('.pn');if(pn)pn.scrollTop=st;
 }
-function openSheet(s){U.sh=s;renderSheet()}
+/* 返回手勢：開視窗時記一筆瀏覽紀錄，iPhone 往右滑或按返回只會關視窗，不會離開網站；分頁寫進網址（#signups 等）可以分享 */
+const NAV={tabs:['players','signups','lists','map','admin'],sheet:false,skip:0,tab:''};
+function openSheet(s){const was=!!U.sh;U.sh=s;renderSheet();if(!was&&!NAV.sheet){NAV.sheet=true;try{history.pushState({k2611:'sheet'},'',location.href)}catch(e){}}}
 function closeSheet(){
   if(U.sh&&U.sh.kind==='gc'){GC.seen=gcList('active').map(c=>c.code);Store.set('gcSeen',GC.seen)}
   U.sh=null;renderSheet();renderHeaderAndRail();
+  if(NAV.sheet){NAV.sheet=false;NAV.skip++;history.back()}
 }
 
 /* ===== 主畫面渲染 ===== */
@@ -1629,7 +1638,16 @@ function render(){
   if(box){box.onscroll=()=>{if(!P.raf)P.raf=requestAnimationFrame(()=>{P.raf=0;drawRows()})};drawRows()}
   if(!Z.busy&&(Date.now()-Z.at>45000||Z.seen!==D.regs)){Z.seen=D.regs;zRefresh()}
   if(!GC.busy&&Date.now()-GC.at>600000)gcLoad();
+  if(U.tab!==NAV.tab){const u=location.pathname+location.search+(U.tab==='players'?'':'#'+U.tab);try{if(NAV.tab&&!NAV.sheet)history.pushState({k2611:'tab'},'',u);else history.replaceState(history.state,'',u)}catch(e){}NAV.tab=U.tab}
+  if(box&&!$('#twhint')&&!Store.get('swiped',false)&&box.scrollWidth>box.clientWidth+4){const h=document.createElement('div');h.id='twhint';h.textContent='表格可以左右滑動，看更多欄位 →';box.parentNode.insertBefore(h,box);
+    box.addEventListener('scroll',()=>{if(box.scrollLeft>20){Store.set('swiped',true);const x=$('#twhint');if(x)x.remove()}})}
 }
+window.addEventListener('popstate',()=>{
+  if(NAV.skip){NAV.skip--;return}
+  if(U.sh||NAV.sheet){NAV.sheet=false;if(U.sh)closeSheet();return}
+  const t=location.hash.slice(1),nt=NAV.tabs.includes(t)?t:'players';
+  if(nt!==U.tab){U.tab=nt;NAV.tab=nt;render();window.scrollTo(0,0)}
+});
 
 /* ===== 動作處理 ===== */
 async function doReg(fid,ev,choice){
@@ -1945,7 +1963,7 @@ document.addEventListener('change',e=>{
 });
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&U.sh){closeSheet();return}
-  if(e.key==='Enter'&&e.target.id==='qs'){const l=suggest(e.target.value);if(l.length)jump(l[0].fid)}
+  if(e.key==='Enter'&&e.target.id==='qs'&&!e.isComposing&&e.keyCode!==229){const l=suggest(e.target.value);if(l.length)jump(l[0].fid)}
 });
 try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if(U.theme==='auto'){applyTheme();renderHeaderAndRail()}})}catch(e){}
 
@@ -1956,6 +1974,7 @@ window.K2611_APP={
 };
 
 (async function init(){
+  {const t=location.hash.slice(1);if(NAV.tabs.includes(t))U.tab=t}
   render();
   if(!CFG.url){D.stErr='NOURL';D.stLoaded=true;render();return}
   await Promise.all([loadState(),loadRegs(),loadAcc(),zRefresh(),gcLoad(),loadBoards(),loadExtraDetail()]);

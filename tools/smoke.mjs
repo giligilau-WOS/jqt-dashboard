@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 端到端冒煙測試：node tools/smoke.mjs
 // 以 iPhone 尺寸開啟 index.html，攔截所有對 Apps Script 的連線（不碰正式資料），
-// 走過四個分頁與後台版本號，確認沒有任何 JavaScript 錯誤，並存截圖。
+// 走過五個分頁與設定頁的版本號，確認沒有任何 JavaScript 錯誤，並存截圖。
 // 截圖存到 SMOKE_OUT（預設 tools/.smoke/，已列入 .gitignore）。
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
@@ -36,7 +36,7 @@ await page.waitForSelector('#nav button', { timeout: 10000 });
 const ver = await page.evaluate(() => typeof APP_VERSION === 'string' ? APP_VERSION : null);
 if (!ver) fails.push('APP_VERSION 不存在');
 
-const tabs = [['players', '全玩家'], ['signups', '活動報名'], ['lists', '活動名單'], ['admin', '後台設定']];
+const tabs = [['players', '王國名冊'], ['signups', '活動報名'], ['lists', '分隊指揮'], ['map', '王國地圖'], ['admin', '設定']];
 for (const [k, label] of tabs) {
   const btn = page.locator(`#nav button[data-v="${k}"]`);
   if (!(await btn.count())) { fails.push(`找不到分頁按鈕：${label}`); continue; }
