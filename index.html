@@ -75,7 +75,7 @@ textarea{width:100%;min-height:120px}
 <script src="config.js"></script>
 <script>
 'use strict';
-const APP_VERSION='7.1.2';
+const APP_VERSION='7.2.0';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const nz=s=>String(s==null?'':s).normalize('NFKC').toLowerCase().replace(/[\s\p{P}\p{S}]+/gu,'');
@@ -1068,7 +1068,34 @@ document.addEventListener('click',async e=>{const a=e.target.closest('[data-a]')
  else if(k==='gc_check'){toast('檢查中，請稍等…');gcPost({action:'codeCheck'},j=>'檢查完成，新增待確認 '+(j.added||0)+' 個')}});
 document.addEventListener('input',e=>{const t=e.target;if(t.id==='gcin')GC.inp=t.value;else if(t.id==='gcnote')GC.note=t.value});
 gcLoad();
- /* ===== 畫面 ===== */
+ /* ===== v7.2 設計檢討（ui-ux-pro-max）：返回手勢、分頁網址、兌換碼位置、熔爐 FC、截止後已選狀態、全玩家頁精簡 ===== */
+(function(){const s=document.createElement('style');s.textContent=
+ '[data-a="z_reg"]:disabled.on,[data-a="z_reg"]:disabled.pri{opacity:1;cursor:default}'+
+ '.pt td{font-variant-numeric:tabular-nums}'+
+ '.fcs{font-size:11px;color:var(--t2);margin-left:1px}'+
+ '#twhint{font-size:13px;color:var(--t2);margin:0 0 6px;text-align:right}';document.head.appendChild(s)})();
+/* 熔爐：名冊的 31 以上是 30＋FC 等級×5，餘數是 FC 內的階段（80＝FC10、78＝FC9 第 3 階） */
+const fmtFurn=v=>{v=+v||0;if(!v)return'—';if(v<=30)return String(v);const fc=Math.floor((v-30)/5),st=(v-30)%5;return fc?`FC${fc}${st?`<span class="fcs">+${st}</span>`:''}`:`30<span class="fcs">+${st}</span>`};
+{const c=colOf('furn');if(c)c.d=r=>fmtFurn(r.furn)}
+/* 兌換碼：只放在「全玩家」頁，預設收合（有新碼時才自動展開） */
+if(Store.get('gcOpen',null)===null)GC.open=false;
+const _gcD=gcDraw;gcDraw=function(){if(U.tab!=='players'){const el=$('#gcbar');if(el)el.remove();return}_gcD()};
+/* 返回手勢：開視窗記一筆瀏覽紀錄，iPhone 往右滑或按返回只關視窗；分頁寫進網址（#signups 等），可以分享 */
+const H7={tabs:['players','signups','lists','admin'],sheet:false,skip:0,tab:''};
+{const t=location.hash.slice(1);if(H7.tabs.includes(t))U.tab=t}
+const _osH=openSheet;openSheet=function(s){const was=!!U.sh;_osH(s);if(!was&&!H7.sheet){H7.sheet=true;try{history.pushState({k7:'sheet'},'',location.href)}catch(e){}}};
+const _csH=closeSheet;closeSheet=function(){_csH();if(H7.sheet){H7.sheet=false;H7.skip++;history.back()}};
+window.addEventListener('popstate',()=>{if(H7.skip){H7.skip--;return}if(U.sh||H7.sheet){H7.sheet=false;_csH();return}
+ const t=location.hash.slice(1),nt=H7.tabs.includes(t)?t:'players';if(nt!==U.tab){U.tab=nt;H7.tab=nt;render();window.scrollTo(0,0)}});
+/* 全玩家頁：說明縮成一行；表格比畫面寬時提示可以左右滑（滑過一次就不再出現） */
+const _pgP7=pgPlayers;pgPlayers=function(){return _pgP7().replace(/<div class="sub">這是寒霜啟示錄 2611 王國的玩家名冊。[^<]*<\/div>/,'<div class="sub">點欄位標題可以排序、篩選；點一位玩家可以報名活動、看歷史紀錄。</div>')};
+const _rd72=render;render=function(){_rd72();
+ if(U.tab!==H7.tab){const u=location.pathname+location.search+(U.tab==='players'?'':'#'+U.tab);try{if(H7.tab&&!H7.sheet)history.pushState({k7:'tab'},'',u);else history.replaceState(history.state,'',u)}catch(e){}H7.tab=U.tab}
+ const box=U.tab==='players'&&$('#tw');if(!box||$('#twhint')||Store.get('swiped',false))return;
+ if(box.scrollWidth>box.clientWidth+4){const h=document.createElement('div');h.id='twhint';h.textContent='表格可以左右滑動，看更多欄位 →';box.parentNode.insertBefore(h,box);
+  box.addEventListener('scroll',()=>{if(box.scrollLeft>20){Store.set('swiped',true);const x=$('#twhint');if(x)x.remove()}})}};
+
+/* ===== 畫面 ===== */
 function applyTheme(){const t=U.theme,dark=t==='dark'||(t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.setAttribute('data-theme',dark?'dark':'light')}
 const TABS=[['players','全玩家'],['signups','活動報名'],['lists','活動名單'],['admin','後台設定']];
 function render(){applyTheme();
