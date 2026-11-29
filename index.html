@@ -239,11 +239,13 @@ textarea{width:100%;min-height:130px;line-height:1.55}
 <script src="worldmap.js?v=8.3.1"></script>
 <script>
 'use strict';
-const APP_VERSION='8.3.1';
+const APP_VERSION='8.3.2';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const nz=s=>String(s==null?'':s).normalize('NFKC').toLowerCase().replace(/[\s\p{P}\p{S}]+/gu,'');
 function fmtP(n){n=Number(n)||0;if(n>=1e8)return(n/1e8).toFixed(2)+' 億';if(n>=1e4)return Math.round(n/1e4).toLocaleString()+' 萬';return String(n)}
+/* 熔爐：名冊 31 以上是 30＋FC 等級×5，餘數是 FC 內的階段（80＝FC10、75＝FC9、78＝FC9+3；已用遊戲投票截圖核對） */
+function fmtFurn(v){v=Number(v)||0;if(!v)return'—';if(v<=30)return String(v);const fc=Math.floor((v-30)/5),st=(v-30)%5;return fc?'FC'+fc+(st?'+'+st:''):'30+'+st}
 const dlt=v=>v==null?'<span class="sub">—</span>':v>0?`<span style="color:var(--ok);font-weight:800">▲ ${fmtP(v)}</span>`:v<0?`<span style="color:var(--dg);font-weight:800">▼ ${fmtP(-v)}</span>`:'<span class="sub">0</span>';
 const fmtT=ms=>new Date(ms).toLocaleString('zh-TW',{hour12:false,month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
 const toLocalIn=iso=>{if(!iso||isNaN(Date.parse(iso)))return'';const d=new Date(iso),p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'T'+p(d.getHours())+':'+p(d.getMinutes())};
@@ -630,7 +632,7 @@ const COLS=[
   {k:'al',l:'聯盟',t:'s',asc:1,v:r=>r.al||'（無聯盟）',d:r=>r.al?`<span class="bd">${esc(r.al)}</span>`:'—'},
   {k:'rk',l:'階級',t:'s',asc:1,v:r=>r.rk||'—',d:r=>esc(r.rk||'—')},
   {k:'power',l:'戰力',t:'n',num:1,u:1e8,ul:'億',v:r=>r.power,d:r=>`<b>${fmtP(r.power)}</b>`},
-  {k:'furn',l:'熔爐',t:'n',num:1,v:r=>r.furn,d:r=>r.furn?'FC '+r.furn:'—'},
+  {k:'furn',l:'熔爐',t:'n',num:1,v:r=>r.furn,d:r=>fmtFurn(r.furn)},
   {k:'kills',l:'擊殺',t:'n',num:1,u:1e4,ul:'萬',v:r=>r.kills,d:r=>r.kills?Math.round(r.kills/1e4).toLocaleString()+' 萬':'—'},
   {k:'d1',l:'日增',t:'n',num:1,u:1e4,ul:'萬',v:r=>r.d1,d:r=>dlt(r.d1)},
   {k:'d7',l:'7日增',t:'n',num:1,u:1e4,ul:'萬',v:r=>r.d7,d:r=>dlt(r.d7)},
@@ -801,7 +803,7 @@ function cardsHtml(){
           ${bm?`<input type="checkbox" ${sel?'checked':''} style="width:20px;height:20px;min-height:0;pointer-events:none;flex:none">`:`<div class="av${isAlt?' alt':''}">${esc((r.name||'?').slice(0,1))}</div>`}
           <div style="min-width:0">
             <div style="font-weight:800;font-size:15.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(r.name)}</div>
-            <div class="sub tnum">#${i+1} · ${esc(r.al||'無聯盟')} ${esc(r.rk||'')} · FC ${r.furn||'—'}</div>
+            <div class="sub tnum">#${i+1} · ${esc(r.al||'無聯盟')} ${esc(r.rk||'')} · 熔爐 ${fmtFurn(r.furn)}</div>
           </div>
         </div>
         <div style="text-align:right;flex:none">
@@ -1949,7 +1951,7 @@ try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if
 
 window.K2611_APP={
   get D(){return D},get EX(){return EX},get U(){return U},get AU(){return AU},
-  esc,nz,fmtP,furnL:n=>n?'FC '+n:'—',fmtLeft,toast,copyText,render,openSheet,closeSheet,loadExtraDetail,
+  esc,nz,fmtP,furnL:fmtFurn,fmtLeft,toast,copyText,render,openSheet,closeSheet,loadExtraDetail,
   goTab(t){U.tab=t;render()}
 };
 
