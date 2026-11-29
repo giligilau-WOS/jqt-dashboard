@@ -143,7 +143,7 @@ POST 用 `Content-Type: text/plain`（避免 CORS 預檢）。
 
 ## 驗證與測試（每次修改都要做）
 
-完整流程寫在 `.claude/skills/verify/SKILL.md`（`/verify`）；審查規則在 `REVIEW.md`。重點：
+完整流程寫在 `.claude/skills/verify/SKILL.md`（`/verify`）；審查規則在 `REVIEW.md`。介面設計檢討用 `.claude/skills/ui-ux-pro-max`（`python3 -I .claude/skills/ui-ux-pro-max/scripts/search.py "<關鍵字>" --domain ux`；它的 `--design-system` 推薦的是英文落地頁的配色與字體，不適用本專案，只採用 UX 規則）。重點：
 
 1. **沒驗證不 commit。** 改 `index.html` 後依序執行，全部都要通過：
    ```bash
