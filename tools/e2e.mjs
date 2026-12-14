@@ -2,7 +2,8 @@
 // 端到端流程測試：node tools/e2e.mjs
 // 假後端（tools/fake-backend.mjs）＋iPhone 13，實際點畫面：全玩家、報名＋特區、截止、幹部／管理員登入與權限、
 // 以及 Modern Web Guidance 檢查項目（輸入法 Enter、深色 color-scheme、提示 aria-live、視窗 dvh）、
-// v8.4 移植的設計檢討項目（返回手勢、分頁網址、兌換碼位置、熔爐 FC、截止後已選狀態、左右滑提示）。
+// v8.4 移植的設計檢討項目（返回手勢、分頁網址、兌換碼位置、熔爐 FC、截止後已選狀態、左右滑提示）、
+// v8.4.1 名冊頂端統計收合（名單提早出現、窄螢幕不重疊不切字）。
 // 截圖存到 SMOKE_OUT（預設 tools/.smoke/）。
 import { createRequire } from 'node:module';
 import { makeWorld, attach } from './fake-backend.mjs';
@@ -222,6 +223,41 @@ const toast = p => p.evaluate(() => (document.querySelector('.toast,#toast') || 
   await tab(p4, 'lists');
   ok('幹部：分隊頁沒有兌換碼管理表單', !(await p4.evaluate(() => /手動新增兌換碼|目前沒有公開的兌換碼|立即檢查新碼/.test(document.querySelector('#main').innerText))));
   await p4.context().close();
+}
+
+// ---------- 7. v8.4.1 名冊頂端統計收合，名單提早出現 ----------
+{
+  const layout = () => { const els = [...document.querySelectorAll('#main .card.tight button, #main .card.tight .seg, #cnt, .kpimini .bd, .kpimini button')].filter(e => e.offsetParent && !e.closest('.seg button'));
+    const ov = [], cut = []; for (let i = 0; i < els.length; i++) { const a = els[i].getBoundingClientRect(), lim = (els[i].closest('.hscroll') || els[i].closest('.card')).getBoundingClientRect();
+      if (a.right > lim.right + 1 && !els[i].closest('.hscroll')) cut.push(els[i].textContent.trim().slice(0, 8));
+      for (let j = i + 1; j < els.length; j++) { if (els[i].contains(els[j]) || els[j].contains(els[i])) continue; const b = els[j].getBoundingClientRect(); if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) ov.push(els[i].textContent.trim().slice(0, 8) + '×' + els[j].textContent.trim().slice(0, 8)) } }
+    return { ov, cut, over: document.documentElement.scrollWidth - innerWidth, top: Math.round((document.querySelector('#tw') || document.querySelector('.pcard')).getBoundingClientRect().top), vh: innerHeight } };
+  const W = makeWorld(); W.deadlines = { foundry: new Date(Date.now() + 86400e3 * 1.5).toISOString() };
+  const p = await fresh(W);
+  ok('名冊頂端預設收合成一行摘要（沒有 4 張統計卡）', await p.evaluate(() => !!document.querySelector('.kpimini') && !document.querySelector('#main .kpi')));
+  const L = await p.evaluate(layout);
+  ok('iPhone 13：表格在第一屏，下面還看得到好幾列', L.top < L.vh - 200, `表格起點 ${L.top}／畫面高 ${L.vh}`);
+  ok('iPhone 13：名冊頂端沒有元素重疊、被切掉或左右溢出', !L.ov.length && !L.cut.length && L.over <= 1, JSON.stringify(L));
+  ok('摘要顯示報名數與截止倒數', await p.evaluate(() => { const k = document.querySelector('.kpimini'); return !!k && /兵工 \d+・峽谷 \d+/.test(k.innerText) && /⏰ \d+天\d+時/.test(k.innerText) }));
+  if (!(await p.$('[data-a="kpiTog"]'))) { ok('有「統計」收合按鈕', false); await p.context().close(); } else {
+  await p.click('[data-a="kpiTog"]'); await p.waitForTimeout(250);
+  ok('點「統計」展開 4 張統計卡', await p.evaluate(() => document.querySelectorAll('#main .kpi').length === 4 && !document.querySelector('.kpimini')));
+  await p.reload(); await p.waitForFunction(() => D.stLoaded && D.rows.length > 0 && !!document.querySelector('#main .kpi, #main .kpimini')); // 等畫面真的重畫完，不是等固定秒數
+  ok('展開的選擇重新整理後還記得', await p.evaluate(() => document.querySelectorAll('#main .kpi').length === 4));
+  await p.click('[data-a="kpiTog"]'); await p.waitForTimeout(250);
+  ok('再點一次收合回一行', await p.evaluate(() => !!document.querySelector('.kpimini') && !document.querySelector('#main .kpi')));
+  ok('流程 7 沒有 JS 錯誤', !p.errs.length, p.errs.join(' | '));
+  await p.context().close(); }
+  // 各種寬度 × 一般玩家／管理員（管理員多一顆批次按鈕）
+  for (const [dev, staff] of [['iPhone 13', true], ['iPhone SE', false], ['iPhone SE', true]]) {
+    const ctx = await b.newContext({ ...devices[dev] }); const q = await ctx.newPage(); q.errs = []; q.on('pageerror', e => q.errs.push(e.message));
+    await attach(q, W); await q.addInitScript(a => { localStorage.setItem('k2611-view', JSON.stringify('table')); if (a) localStorage.setItem('k2611-auth', JSON.stringify(a)) }, staff ? { role: 'admin', pin: 'x', name: '管理員', al: '*' } : null);
+    await q.goto('file://' + ROOT + '/index.html'); await q.waitForFunction(() => D.rows.length > 0 && Z.list.length > 0); await q.waitForTimeout(300);
+    const L2 = await q.evaluate(layout), who = staff ? '管理員' : '一般玩家';
+    ok(`${dev} ${who}：名冊頂端沒有元素重疊、被切掉或左右溢出`, !L2.ov.length && !L2.cut.length && L2.over <= 1, JSON.stringify(L2));
+    if (dev === 'iPhone SE') ok(`iPhone SE ${who}：表格標題在第一屏內`, L2.top < L2.vh - 60, `表格起點 ${L2.top}／畫面高 ${L2.vh}`);
+    await ctx.close();
+  }
 }
 
 await b.close();

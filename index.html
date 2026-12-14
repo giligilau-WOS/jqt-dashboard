@@ -129,6 +129,8 @@ body.locked{overflow:hidden}
 .btn:disabled{opacity:.45;cursor:not-allowed}
 [data-a="reg"]:disabled.on,[data-a="reg"]:disabled.pri,[data-a="z_reg"]:disabled.on,[data-a="z_reg"]:disabled.pri{opacity:1;cursor:default}
 :root{color-scheme:light}html[data-theme=dark]{color-scheme:dark}
+.kpil{display:inline}@media(max-width:360px){.kpil{display:none}}
+.hscroll{overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}.hscroll::-webkit-scrollbar{display:none}
 #twhint{font-size:13px;color:var(--t2);margin:0 0 6px;text-align:right}
 
 .seg{display:inline-flex;flex-shrink:0;align-items:center;gap:3px;padding:4px;border-radius:16px;background:var(--s2);max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
@@ -245,7 +247,7 @@ textarea{width:100%;min-height:130px;line-height:1.55}
 <script src="worldmap.js?v=8.3.1"></script>
 <script>
 'use strict';
-const APP_VERSION='8.4.0';
+const APP_VERSION='8.4.1';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const nz=s=>String(s==null?'':s).normalize('NFKC').toLowerCase().replace(/[\s\p{P}\p{S}]+/gu,'');
@@ -413,7 +415,7 @@ function fxSync(){
 /* ===== 應用程式狀態 ===== */
 const D={rows:[],byF:{},regs:{},acc:[],accOf:{},card:{},dls:{},meta:{},off:0,updatedAt:'',stLoaded:false,stBusy:false,stErr:'',detTried:false};
 const U={
-  tab:'players',theme:Store.get('theme','auto'),pal:Store.get('pal','frost'),
+  tab:'players',theme:Store.get('theme','auto'),pal:Store.get('pal','frost'),kpiOpen:Store.get('kpiOpen',false),
   view:Store.get('view','cards'),sh:null,sg:{},clr:{},tg:{},pend:new Set(),
   colsOpen:false,busyBtn:'',seArm:'',cardLim:60
 };
@@ -760,11 +762,25 @@ function heroSummary(){
   const sub=`點任一位玩家就能直接報名或查看戰力走勢${D.updatedAt?' · 更新：'+esc(D.updatedAt):''}`;
   return`<div class="hero"><div><div class="htag">❄️ 2611 王國戰情焦點</div><div class="htitle">${title}</div><div class="sub" style="margin-top:2px">${sub}</div></div><button class="btn pri" data-a="nav" data-v="signups">查看活動進度 →</button></div>`;
 }
+function kpiStats(){
+  const cnt=ev=>Object.keys(D.regs[ev]||{}).filter(f=>D.regs[ev][f].choice!=='out'&&D.byF[f]).length;
+  return{fCnt:cnt('foundry'),cCnt:cnt('canyon'),sumD7:D.rows.reduce((s,r)=>s+(r.d7||0),0),lowFurn:D.rows.filter(r=>r.furn&&r.furn<16).length};
+}
+/* 名冊頂端預設收合成一行，讓 iPhone 第一屏就看得到名單；點「統計」展開戰情橫幅與 4 張統計卡 */
+function kpiCompact(){
+  const{fCnt,cCnt}=kpiStats();let nextEv=null,minMs=Infinity;
+  EV.forEach(([k,l])=>{const d=Date.parse(D.dls[k]||'');if(d&&d>nowS()&&d<minMs){minMs=d;nextEv={k,l}}});
+  const left=k=>{const ms=Date.parse(D.dls[k])-nowS(),h=Math.max(0,Math.floor(ms/3600e3)),d=Math.floor(h/24);return d?`${d}天${h%24}時`:h?`${h}時${Math.floor(ms/60e3)%60}分`:`${Math.max(0,Math.floor(ms/60e3))}分`};
+  return`<div class="card tight kpimini"><div class="row sp" style="gap:8px;flex-wrap:nowrap">
+    <div class="row tnum hscroll" style="gap:6px;min-width:0;flex-wrap:nowrap">
+      <a class="bd a" data-a="nav" data-v="signups" style="cursor:pointer;white-space:nowrap" title="兵工廠 ${fCnt}／80、峽谷 ${cCnt} 人">兵工 ${fCnt}・峽谷 ${cCnt}</a>
+      ${nextEv?`<a class="bd w" data-a="nav" data-v="signups" style="cursor:pointer;white-space:nowrap" title="${esc(nextEv.l)}報名截止倒數" aria-label="${esc(nextEv.l)}報名還剩 ${left(nextEv.k)}">⏰ ${left(nextEv.k)}</a>`:''}
+    </div>
+    <button class="btn sm" data-a="kpiTog" aria-expanded="false" aria-label="展開統計" style="flex:none"><span class="kpil">統計 </span>▾</button>
+  </div></div>`;
+}
 function kpiStrip(){
-  const fCnt=Object.keys(D.regs.foundry||{}).filter(f=>D.regs.foundry[f].choice!=='out'&&D.byF[f]).length;
-  const cCnt=Object.keys(D.regs.canyon||{}).filter(f=>D.regs.canyon[f].choice!=='out'&&D.byF[f]).length;
-  const sumD7=D.rows.reduce((s,r)=>s+(r.d7||0),0);
-  const lowFurn=D.rows.filter(r=>r.furn&&r.furn<16).length;
+  const{fCnt,cCnt,sumD7,lowFurn}=kpiStats();
   return`<div class="grid g4">
     <div class="kpi"><div class="in"><div class="sub">在冊玩家</div><div class="v">${D.rows.length} 人</div><div class="sub">${(D.meta&&D.meta.ok)||'—'} 個聯盟同步</div></div></div>
     <div class="kpi"><div class="in"><div class="sub">兵工廠報名</div><div class="v">${fCnt} <span class="sub">/ 80</span></div><div class="sub">峽谷已報 ${cCnt} 人</div></div></div>
@@ -831,27 +847,25 @@ function pgPlayers(){
   if(D.stErr)return errCard();
   rebuild();
   const ks=Object.keys(P.filt),topAls=alList().slice(0,4).map(x=>x[0]),curAl=(P.filt.al&&P.filt.al.vals&&P.filt.al.vals.length===1)?P.filt.al.vals[0]:'';
-  return heroSummary()+kpiStrip()+bmBannerHtml()+`
+  return(U.kpiOpen?heroSummary()+kpiStrip()+`<div class="row" style="justify-content:flex-end;margin-top:-4px"><button class="btn sm" data-a="kpiTog" aria-expanded="true">收合統計 ▴</button></div>`:kpiCompact())+bmBannerHtml()+`
   <div class="card tight">
-    <div class="row" style="gap:8px">
-      <input id="qs" autocomplete="off" placeholder="🔍 輸入名字或遊戲 ID 快速跳轉…" style="flex:1;min-width:180px">
-      <div class="seg">
-        <button class="${U.view==='cards'?'on':''}" data-a="viewMode" data-v="cards">🃏 卡片</button>
-        <button class="${U.view==='table'?'on':''}" data-a="viewMode" data-v="table">📊 表格</button>
+    <input id="qs" autocomplete="off" placeholder="🔍 輸入名字或遊戲 ID 快速跳轉…" style="width:100%">
+    <div id="sugq"></div>
+    <div class="row sp" style="margin-top:8px;gap:6px;flex-wrap:nowrap">
+      <div class="seg" style="flex:none">
+        <button class="${U.view==='cards'?'on':''}" data-a="viewMode" data-v="cards" aria-label="卡片檢視">🃏<span class="kpil"> 卡片</span></button>
+        <button class="${U.view==='table'?'on':''}" data-a="viewMode" data-v="table" aria-label="表格檢視">📊<span class="kpil"> 表格</span></button>
+      </div>
+      <div class="row" style="gap:6px;flex-wrap:nowrap;justify-content:flex-end">
+        ${U.view==='table'?`<button class="btn sm" data-a="colsT">${U.colsOpen?'收合欄位':'欄位'}</button>`:`<button class="btn sm" data-a="hmenu" data-v="${esc(P.sort.k||'power')}">排序・篩選</button>`}
+        ${isStaff()&&!BM.on?`<button class="btn sm soft" data-a="bm_on">☑ 批次</button>`:''}
+        <button class="btn sm" data-a="reload" aria-label="重新整理">↻</button>
       </div>
     </div>
-    <div id="sugq"></div>
-    <div class="row sp" style="margin-top:10px;gap:8px">
-      <div class="row" style="gap:6px">
-        <button class="btn sm ${!P.filt.al?'soft':''}" data-a="qAl" data-v="">全部聯盟</button>
-        ${topAls.map(a=>`<button class="btn sm ${curAl===a?'soft':''}" data-a="qAl" data-v="${esc(a)}">${esc(a)}</button>`).join('')}
-      </div>
-      <div class="row" style="gap:6px">
-        <span class="sub tnum" id="cnt">${P.view.length} / ${D.rows.length} 人</span>
-        ${U.view==='table'?`<button class="btn sm" data-a="colsT">${U.colsOpen?'收合欄位':'欄位'}</button>`:`<button class="btn sm" data-a="hmenu" data-v="${esc(P.sort.k||'power')}">排序・篩選</button>`}
-        ${isStaff()&&!BM.on?`<button class="btn sm soft" data-a="bm_on">☑ 批次報名</button>`:''}
-        <button class="btn sm" data-a="reload">↻</button>
-      </div>
+    <div class="row hscroll" style="margin-top:8px;gap:6px;flex-wrap:nowrap;align-items:center">
+      <span class="sub tnum" id="cnt" style="flex:none;white-space:nowrap">${P.view.length===D.rows.length?D.rows.length+' 人':P.view.length+' / '+D.rows.length+' 人'}</span>
+      <button class="btn sm ${!P.filt.al?'soft':''}" data-a="qAl" data-v="" style="flex:none">全部聯盟</button>
+      ${topAls.map(a=>`<button class="btn sm ${curAl===a?'soft':''}" data-a="qAl" data-v="${esc(a)}" style="flex:none">${esc(a)}</button>`).join('')}
     </div>
     ${U.colsOpen&&U.view==='table'?`<div class="row" style="margin-top:10px;padding-top:10px;border-top:1px dashed var(--dash);gap:6px">${COLS.filter(c=>!c.det||isStaff()).map(c=>`<button class="btn sm ${P.cols.includes(c.k)?'on':''}" data-a="colTog" data-v="${c.k}">${c.l}</button>`).join('')}</div>`:''}
     ${ks.length?`<div class="row" style="margin-top:10px;padding-top:8px;border-top:1px dashed var(--dash)">${ks.map(k=>`<span class="bd a">${esc(colOf(k).l)}：${esc(fdesc(k))} <a data-a="fClear" data-v="${k}" style="cursor:pointer;margin-left:2px">✕</a></span>`).join('')}<button class="btn sm" data-a="fClearAll">清除全部篩選</button></div>`:''}
@@ -1781,6 +1795,7 @@ async function handleAction(k,a){
     case'th_pal':U.pal=v;Store.set('pal',v);render();renderSheet();break;
     case'th_fx':FX.on=v==='1';Store.set('fx',FX.on);fxSync();renderSheet();break;
     case'viewMode':U.view=v;Store.set('view',v);U.cardLim=60;render();break;
+    case'kpiTog':U.kpiOpen=!U.kpiOpen;Store.set('kpiOpen',U.kpiOpen);render();break;
     case'moreCards':U.cardLim+=60;render();break;
     case'qAl':if(!v)delete P.filt.al;else P.filt.al={vals:[v]};U.cardLim=60;render();break;
     case'reload':D.stLoaded=false;D.card={};EX.detTried=false;EX.card={};render();Promise.all([loadState(),loadRegs(),loadAcc(),zRefresh(),gcLoad(),loadBoards(true)]);break;
